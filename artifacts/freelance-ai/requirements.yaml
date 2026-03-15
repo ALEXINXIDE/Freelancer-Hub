@@ -1,0 +1,23 @@
+packages:
+  "framer-motion": "For stunning page transitions, micro-interactions, and hero animations"
+  "jspdf": "For generating professional, downloadable PDF invoices directly in the browser"
+  "jspdf-autotable": "Plugin for jspdf to easily render clean, formatted tables for invoice line items"
+  "lucide-react": "Beautiful, consistent iconography throughout the application"
+  "clsx": "Utility for conditionally joining class names"
+  "tailwind-merge": "Utility to resolve Tailwind CSS class conflicts"
+  "date-fns": "For formatting dates in history, invoices, and templates"
+  "react-hook-form": "For robust form state management and validation"
+  "@hookform/resolvers": "For Zod schema validation integration with react-hook-form"
+
+images:
+  - path: "artifacts/freelance-ai/public/images/hero-bg.png"
+    description: "Deep space dark background with subtle abstract 3D geometric waves and glowing purple and indigo light leaks, extremely minimal and professional, 8k resolution, suitable for a sleek SaaS landing page"
+    aspect_ratio: "16:9"
+  - path: "artifacts/freelance-ai/public/images/logo.png"
+    description: "Minimalist, sleek tech startup logo mark. A geometric 'F' or abstract spark symbol in glowing vibrant purple (#6d28d9) on a solid transparent background. Clean lines, vector style, premium."
+    aspect_ratio: "1:1"
+
+notes:
+  - Application defaults to Dark Mode to match the requested #050508 background aesthetic.
+  - JWT tokens are stored in localStorage as 'freelanceai_token'.
+  - Custom API wrapper injects the Bearer token into the generated Orval hooks.

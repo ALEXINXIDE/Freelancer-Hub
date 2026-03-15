@@ -2,7 +2,7 @@
 
 ## Overview
 
-pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
+FreelanceAI — A full-stack SaaS application with three AI tools for freelancers: Proposal Generator, Invoice Generator, and Cold Email Engine. Built with React + Vite + TypeScript + Tailwind CSS + Express + PostgreSQL + Drizzle ORM + Gemini AI.
 
 ## Stack
 
@@ -10,8 +10,13 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **Node.js version**: 24
 - **Package manager**: pnpm
 - **TypeScript version**: 5.9
-- **API framework**: Express 5
+- **Frontend**: React 19, Vite 7, Tailwind CSS v4, shadcn/ui components
+- **Backend**: Express 5 API server
 - **Database**: PostgreSQL + Drizzle ORM
+- **AI**: Google Gemini 2.5 Flash via Replit AI Integrations
+- **Auth**: JWT tokens (jsonwebtoken + bcryptjs), stored in localStorage
+- **PDF**: jsPDF + jspdf-autotable
+- **State**: Zustand
 - **Validation**: Zod (`zod/v4`), `drizzle-zod`
 - **API codegen**: Orval (from OpenAPI spec)
 - **Build**: esbuild (CJS bundle)
@@ -20,77 +25,90 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 
 ```text
 artifacts-monorepo/
-├── artifacts/              # Deployable applications
-│   └── api-server/         # Express API server
-├── lib/                    # Shared libraries
+├── artifacts/
+│   ├── api-server/         # Express API server
+│   └── freelance-ai/       # React + Vite frontend (served at /)
+├── lib/
 │   ├── api-spec/           # OpenAPI spec + Orval codegen config
 │   ├── api-client-react/   # Generated React Query hooks
 │   ├── api-zod/            # Generated Zod schemas from OpenAPI
-│   └── db/                 # Drizzle ORM schema + DB connection
-├── scripts/                # Utility scripts (single workspace package)
-│   └── src/                # Individual .ts scripts, run via `pnpm --filter @workspace/scripts run <script>`
-├── pnpm-workspace.yaml     # pnpm workspace (artifacts/*, lib/*, lib/integrations/*, scripts)
-├── tsconfig.base.json      # Shared TS options (composite, bundler resolution, es2022)
-├── tsconfig.json           # Root TS project references
-└── package.json            # Root package with hoisted devDeps
+│   ├── db/                 # Drizzle ORM schema + DB connection
+│   └── integrations-gemini-ai/ # Gemini AI integration
+├── scripts/
+├── pnpm-workspace.yaml
+├── tsconfig.base.json
+├── tsconfig.json
+└── package.json
 ```
+
+## Database Schema
+
+- `users`: id, email, password_hash, name, plan (free/pro), usage_this_month, usage_reset_month, created_at
+- `history`: id, user_id, type, preview, content, created_at
+- `templates`: id, user_id, name, type, content, created_at
+
+## Auth Flow
+
+- Register: POST /api/auth/register {email, password, name} → JWT
+- Login: POST /api/auth/login {email, password} → JWT
+- Token stored in localStorage as "freelanceai_token"
+- Bearer token required for all /api/generate, /api/history, /api/templates
+
+## API Routes
+
+- POST /api/auth/register
+- POST /api/auth/login
+- GET /api/auth/me
+- POST /api/generate (proposal|invoice|email)
+- GET /api/history
+- DELETE /api/history/:id
+- GET /api/templates
+- POST /api/templates
+- DELETE /api/templates/:id
+
+## Usage Limits
+
+- Free users: 5 generations/month (tracked in users.usage_this_month)
+- Monthly reset via usage_reset_month field compared to current month
+- Pro users: unlimited (plan = "pro")
+
+## Frontend Pages
+
+- `/` — Landing page (hero, features, pricing)
+- `/login` — Login/register toggle
+- `/dashboard/proposal` — Proposal Generator
+- `/dashboard/invoice` — Invoice Generator + PDF download
+- `/dashboard/email` — Cold Email Engine
+- `/dashboard/history` — Generation history
+- `/dashboard/templates` — Saved templates
+- `/dashboard/settings` — User settings + upgrade prompt
+
+## Environment Variables
+
+- `AI_INTEGRATIONS_GEMINI_BASE_URL` — Set by Replit AI Integrations
+- `AI_INTEGRATIONS_GEMINI_API_KEY` — Set by Replit AI Integrations
+- `DATABASE_URL` — PostgreSQL connection string (auto-set by Replit)
+- `JWT_SECRET` — Optional (defaults to dev secret if not set)
+- `PORT` — Set by Replit per artifact
 
 ## TypeScript & Composite Projects
 
-Every package extends `tsconfig.base.json` which sets `composite: true`. The root `tsconfig.json` lists all packages as project references. This means:
+Every package extends `tsconfig.base.json` which sets `composite: true`. The root `tsconfig.json` lists all lib packages as project references.
 
-- **Always typecheck from the root** — run `pnpm run typecheck` (which runs `tsc --build --emitDeclarationOnly`). This builds the full dependency graph so that cross-package imports resolve correctly. Running `tsc` inside a single package will fail if its dependencies haven't been built yet.
-- **`emitDeclarationOnly`** — we only emit `.d.ts` files during typecheck; actual JS bundling is handled by esbuild/tsx/vite...etc, not `tsc`.
-- **Project references** — when package A depends on package B, A's `tsconfig.json` must list B in its `references` array. `tsc --build` uses this to determine build order and skip up-to-date packages.
-
-## Root Scripts
-
-- `pnpm run build` — runs `typecheck` first, then recursively runs `build` in all packages that define it
-- `pnpm run typecheck` — runs `tsc --build --emitDeclarationOnly` using project references
+- `pnpm run typecheck:libs` — builds composite libs
+- `pnpm run typecheck` — full workspace typecheck
+- `pnpm --filter @workspace/api-spec run codegen` — regenerate API client from OpenAPI
 
 ## Packages
 
 ### `artifacts/api-server` (`@workspace/api-server`)
 
-Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` for request and response validation and `@workspace/db` for persistence.
+Express 5 API server with auth, generate, history, and template routes.
 
-- Entry: `src/index.ts` — reads `PORT`, starts Express
-- App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing, routes at `/api`
-- Routes: `src/routes/index.ts` mounts sub-routers; `src/routes/health.ts` exposes `GET /health` (full path: `/api/health`)
-- Depends on: `@workspace/db`, `@workspace/api-zod`
-- `pnpm --filter @workspace/api-server run dev` — run the dev server
-- `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.cjs`)
-- Build bundles an allowlist of deps (express, cors, pg, drizzle-orm, zod, etc.) and externalizes the rest
+### `artifacts/freelance-ai` (`@workspace/freelance-ai`)
 
-### `lib/db` (`@workspace/db`)
+React + Vite frontend. All pages, components, and hooks.
 
-Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client instance and schema models.
+### `lib/integrations-gemini-ai` (`@workspace/integrations-gemini-ai`)
 
-- `src/index.ts` — creates a `Pool` + Drizzle instance, exports schema
-- `src/schema/index.ts` — barrel re-export of all models
-- `src/schema/<modelname>.ts` — table definitions with `drizzle-zod` insert schemas (no models definitions exist right now)
-- `drizzle.config.ts` — Drizzle Kit config (requires `DATABASE_URL`, automatically provided by Replit)
-- Exports: `.` (pool, db, schema), `./schema` (schema only)
-
-Production migrations are handled by Replit when publishing. In development, we just use `pnpm --filter @workspace/db run push`, and we fallback to `pnpm --filter @workspace/db run push-force`.
-
-### `lib/api-spec` (`@workspace/api-spec`)
-
-Owns the OpenAPI 3.1 spec (`openapi.yaml`) and the Orval config (`orval.config.ts`). Running codegen produces output into two sibling packages:
-
-1. `lib/api-client-react/src/generated/` — React Query hooks + fetch client
-2. `lib/api-zod/src/generated/` — Zod schemas
-
-Run codegen: `pnpm --filter @workspace/api-spec run codegen`
-
-### `lib/api-zod` (`@workspace/api-zod`)
-
-Generated Zod schemas from the OpenAPI spec (e.g. `HealthCheckResponse`). Used by `api-server` for response validation.
-
-### `lib/api-client-react` (`@workspace/api-client-react`)
-
-Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHealthCheck`, `healthCheck`).
-
-### `scripts` (`@workspace/scripts`)
-
-Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.
+Gemini AI client wrapper via Replit AI Integrations proxy.
