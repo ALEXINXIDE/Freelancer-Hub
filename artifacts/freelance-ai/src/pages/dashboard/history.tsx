@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Layout } from "@/components/layout";
 import { useHistory, useDeleteHistoryItem } from "@/hooks/use-api-wrappers";
 import { format } from "date-fns";
-import { Trash2, FileText, Mail, FileSpreadsheet, ExternalLink } from "lucide-react";
+import { Trash2, FileText, Mail, FileSpreadsheet, ExternalLink, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export default function HistoryPage() {

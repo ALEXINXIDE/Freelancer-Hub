@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Textarea, Label } from "@/components/ui/input";
 import { useGenerateContent, useCreateTemplate } from "@/hooks/use-api-wrappers";
 import { useToast } from "@/hooks/use-toast";
-import { Copy, RefreshCw, Save, Sparkles } from "lucide-react";
+import { Copy, FileText, RefreshCw, Save, Sparkles } from "lucide-react";
 
 export default function ProposalTool() {
   const { toast } = useToast();
